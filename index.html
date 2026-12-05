@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Caixa da Loja</title>
+<style>
+:root{--bg:#eef2f0;--card:#fff;--ink:#12302b;--mut:#5c726d;--line:#d5dfdb;--acc:#0f766e;--accfg:#fff;--neg:#b4432f;--pos:#0f766e}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a18;--card:#162623;--ink:#e6f1ee;--mut:#8fa8a2;--line:#27403b;--acc:#2dd4bf;--accfg:#06201c;--neg:#f08a74;--pos:#2dd4bf}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:4px 0;font-weight:800}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.top small{color:var(--mut);display:block;overflow-wrap:anywhere}
+.link{font:inherit;font-size:.85rem;border:0;background:none;color:var(--acc);text-decoration:underline;cursor:pointer;padding:4px}
+.panel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.box small{color:var(--mut);display:block}.box b{font-size:1.3rem;font-weight:800}
+.net{grid-column:1/-1;background:var(--acc);color:var(--accfg);border:0}
+.net small{color:inherit;opacity:.85}.net b{font-size:2rem}
+.sub{grid-column:1/-1;color:var(--mut);font-size:.85rem;display:flex;justify-content:space-between;padding:0 4px}
+.tabs{display:flex;gap:6px;margin:18px 0 10px;background:var(--line);padding:4px;border-radius:12px}
+.tabs button{flex:1;border:0;background:none;color:var(--mut);font:inherit;font-weight:600;padding:10px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);color:var(--ink)}
+form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+label{font-size:.85rem;color:var(--mut);display:grid;gap:4px}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;width:100%}
+input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pay button{font:inherit;font-weight:600;padding:12px 6px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.pay button[aria-pressed="true"]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.go{font:inherit;font-weight:800;padding:13px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);cursor:pointer}
+.err{color:var(--neg);font-size:.85rem;min-height:1em}
+.head{display:flex;justify-content:space-between;align-items:center;margin:22px 0 8px}
+.head h2{margin:0;font-size:1.1rem}
+.exp{font:inherit;font-weight:600;border:1.5px solid var(--acc);color:var(--acc);background:none;border-radius:10px;padding:8px 12px;cursor:pointer}
+.chips{display:flex;gap:6px;margin-bottom:8px}
+.chips button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:none;color:var(--mut);border-radius:99px;padding:5px 12px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--pos);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+li.c{border-left-color:var(--neg)}
+li .t{font-weight:600;overflow-wrap:anywhere}
+li .v{font-weight:800;text-align:right}li.c .v{color:var(--neg)}
+li .m{color:var(--mut);font-size:.8rem}
+li .d{justify-self:end;font:inherit;font-size:.8rem;border:0;background:none;color:var(--mut);cursor:pointer;text-decoration:underline;padding:0}
+li .d.sure{color:var(--neg);font-weight:800}
+.empty{color:var(--mut);text-align:center;padding:24px 8px}
+#login{max-width:380px;margin:12vh auto 0}
+#login p{color:var(--mut);margin:0 0 14px}
+.row{display:flex;justify-content:space-between;gap:8px}
+#sync{font-size:.8rem;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<!-- LOGIN -->
+<section id="login" hidden>
+  <h1>Caixa da loja</h1>
+  <p>Entre com o e-mail e a senha da sua empresa. Seus dados aparecem em qualquer celular.</p>
+  <form id="fL" novalidate>
+    <label>E-mail<input id="lMail" type="email" autocomplete="username" inputmode="email"></label>
+    <label>Senha<input id="lPass" type="password" autocomplete="current-password"></label>
+    <div class="err" id="eL"></div>
+    <button class="go" type="submit" id="bEntrar">Entrar</button>
+    <div class="row">
+      <button class="link" type="button" id="bCriar">Criar conta</button>
+      <button class="link" type="button" id="bReset">Esqueci a senha</button>
+    </div>
+  </form>
+</section>
+
+<!-- APP -->
+<section id="app" hidden>
+  <div class="top"><div><h1>Caixa da loja</h1><small id="who"></small></div><button class="link" id="bSair">Sair</button></div>
+  <section class="panel" aria-label="Resumo">
+    <div class="box"><small>Pix</small><b id="sPix">R$ 0,00</b></div>
+    <div class="box"><small>Cartão (crédito + débito)</small><b id="sCard">R$ 0,00</b></div>
+    <div class="box net"><small>Saldo líquido (vendas − compras)</small><b id="sNet">R$ 0,00</b></div>
+    <div class="sub"><span>Dinheiro: <span id="sCash">R$ 0,00</span></span><span>Compras: <span id="sExp">R$ 0,00</span></span></div>
+  </section>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabV" aria-selected="true">Registrar venda</button>
+    <button role="tab" id="tabC" aria-selected="false">Registrar compra</button>
+  </div>
+  <form id="fV" novalidate>
+    <label>Nome do cliente<input id="vCli" autocomplete="off"></label>
+    <label>Produto<input id="vProd" autocomplete="off"></label>
+    <label>Valor (R$)<input id="vVal" inputmode="decimal" placeholder="0,00"></label>
+    <div class="pay" id="pay" role="group" aria-label="Forma de pagamento">
+      <button type="button" data-p="Pix" aria-pressed="false">Pix</button>
+      <button type="button" data-p="Cartão de Crédito" aria-pressed="false">Cartão de Crédito</button>
+      <button type="button" data-p="Cartão de Débito" aria-pressed="false">Cartão de Débito</button>
+      <button type="button" data-p="Dinheiro" aria-pressed="false">Dinheiro</button>
+    </div>
+    <div class="err" id="eV"></div>
+    <button class="go" type="submit">Salvar venda</button>
+  </form>
+  <form id="fC" novalidate hidden>
+    <label>Descrição<input id="cDesc" autocomplete="off"></label>
+    <label>Valor (R$)<input id="cVal" inputmode="decimal" placeholder="0,00"></label>
+    <div class="err" id="eC"></div>
+    <button class="go" type="submit">Salvar compra</button>
+  </form>
+  <div class="head"><h2>Histórico</h2><button class="exp" id="exp">Exportar CSV (Excel)</button></div>
+  <div class="chips" id="chips">
+    <button data-f="todos" aria-pressed="true">Todos</button>
+    <button data-f="venda" aria-pressed="false">Vendas</button>
+    <button data-f="compra" aria-pressed="false">Compras</button>
+  </div>
+  <ul id="list"></ul>
+  <p id="sync"></p>
+</section>
+</main>
+<div id="toast" role="status"></div>
+
+<script type="module">
+import {firebaseConfig, permitirCadastro} from "./firebase-config.js";
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $=i=>document.getElementById(i);
+const brl=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const fdate=iso=>new Date(iso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function num(s){s=String(s).trim().replace(/[R$\s]/g,"");if(s.indexOf(",")>-1)s=s.replace(/\./g,"").replace(",",".");const n=parseFloat(s);return isFinite(n)?Math.round(n*100)/100:NaN}
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.className="on";clearTimeout(tt);tt=setTimeout(()=>t.className="",2400)}
+if(!permitirCadastro)$("bCriar").hidden=true;
+
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+let app,auth,db;
+try{
+  app=initializeApp(firebaseConfig);auth=getAuth(app);
+  db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+}catch(e){$("login").hidden=false;$("eL").textContent="Configuração do Firebase inválida. Veja o LEIA-ME.md."}
+
+let uid=null,data=[],filter="todos",pay="",unsub=null;
+const col=()=>collection(db,"empresas",uid,"lancamentos");
+
+function msgErro(e){
+  const c=e&&e.code||"";
+  if(c.includes("invalid-credential")||c.includes("wrong-password")||c.includes("user-not-found"))return "E-mail ou senha incorretos.";
+  if(c.includes("email-already-in-use"))return "Este e-mail já tem conta. Use Entrar.";
+  if(c.includes("weak-password"))return "A senha precisa ter pelo menos 6 caracteres.";
+  if(c.includes("invalid-email"))return "E-mail inválido.";
+  if(c.includes("network"))return "Sem internet. Tente novamente.";
+  if(c.includes("too-many"))return "Muitas tentativas. Aguarde alguns minutos.";
+  return "Não foi possível concluir. Tente novamente.";
+}
+function creds(){const m=$("lMail").value.trim(),p=$("lPass").value;if(!m||!p){$("eL").textContent="Informe e-mail e senha.";return null}$("eL").textContent="";return[m,p]}
+$("fL").onsubmit=async ev=>{ev.preventDefault();const c=creds();if(!c)return;try{await signInWithEmailAndPassword(auth,c[0],c[1])}catch(e){$("eL").textContent=msgErro(e)}};
+$("bCriar").onclick=async()=>{const c=creds();if(!c)return;try{await createUserWithEmailAndPassword(auth,c[0],c[1])}catch(e){$("eL").textContent=msgErro(e)}};
+$("bReset").onclick=async()=>{const m=$("lMail").value.trim();if(!m){$("eL").textContent="Digite seu e-mail para receber o link de nova senha.";return}try{await sendPasswordResetEmail(auth,m);$("eL").textContent="";toast("Enviamos um e-mail para redefinir a senha")}catch(e){$("eL").textContent=msgErro(e)}};
+$("bSair").onclick=()=>signOut(auth);
+
+if(auth)onAuthStateChanged(auth,u=>{
+  if(unsub){unsub();unsub=null}
+  if(!u){uid=null;data=[];$("app").hidden=true;$("login").hidden=false;$("lPass").value="";return}
+  uid=u.uid;$("who").textContent=u.email;$("login").hidden=true;$("app").hidden=false;
+  unsub=onSnapshot(query(col(),orderBy("date","desc")),snap=>{
+    data=snap.docs.map(d=>d.data());
+    $("sync").textContent=snap.metadata.hasPendingWrites?"Aguardando sincronizar…":(snap.metadata.fromCache?"Modo offline: salvo no celular e enviado quando houver internet.":"Sincronizado.");
+    render();
+  },e=>toast("Erro ao carregar dados"));
+});
+
+function summary(){
+  let pix=0,card=0,cash=0,exp=0;
+  data.forEach(e=>{if(e.type==="compra")exp+=e.value;else if(e.pay==="Pix")pix+=e.value;else if(e.pay==="Dinheiro")cash+=e.value;else card+=e.value});
+  $("sPix").textContent=brl(pix);$("sCard").textContent=brl(card);$("sCash").textContent=brl(cash);$("sExp").textContent=brl(exp);
+  $("sNet").textContent=brl(pix+card+cash-exp);
+}
+function render(){
+  summary();const ul=$("list");ul.textContent="";
+  const rows=data.filter(e=>filter==="todos"||e.type===filter);
+  if(!rows.length){const d=document.createElement("div");d.className="empty";d.textContent="Nada por aqui ainda. Registre uma venda ou compra acima.";ul.appendChild(d);return}
+  rows.forEach(e=>{
+    const li=document.createElement("li");li.className=e.type==="compra"?"c":"";
+    const t=document.createElement("div");t.className="t";t.textContent=e.type==="venda"?e.product+" — "+e.client:e.desc;
+    const v=document.createElement("div");v.className="v";v.textContent=(e.type==="compra"?"− ":"+ ")+brl(e.value);
+    const m=document.createElement("div");m.className="m";m.textContent=(e.type==="venda"?e.pay:"Compra")+" • "+fdate(e.date);
+    const b=document.createElement("button");b.className="d";b.textContent="Excluir";
+    b.onclick=()=>{
+      if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="Confirmar exclusão";setTimeout(()=>{b.classList.remove("sure");b.textContent="Excluir"},3000);return}
+      deleteDoc(doc(db,"empresas",uid,"lancamentos",e.id)).catch(()=>toast("Não foi possível excluir"));toast("Registro excluído");
+    };
+    li.append(t,v,m,b);ul.appendChild(li);
+  });
+}
+function add(o){
+  o.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);o.date=new Date().toISOString();
+  setDoc(doc(db,"empresas",uid,"lancamentos",o.id),o).catch(()=>toast("Não foi possível salvar"));
+}
+function tab(v){$("tabV").setAttribute("aria-selected",v);$("tabC").setAttribute("aria-selected",!v);$("fV").hidden=!v;$("fC").hidden=v}
+$("tabV").onclick=()=>tab(true);$("tabC").onclick=()=>tab(false);
+$("pay").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;pay=b.dataset.p;[...$("pay").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
+$("fV").onsubmit=ev=>{
+  ev.preventDefault();const c=$("vCli").value.trim(),p=$("vProd").value.trim(),n=num($("vVal").value);
+  if(!c||!p){$("eV").textContent="Preencha o nome do cliente e o produto.";return}
+  if(!(n>0)){$("eV").textContent="Informe um valor maior que zero.";return}
+  if(!pay){$("eV").textContent="Escolha a forma de pagamento.";return}
+  add({type:"venda",client:c,product:p,value:n,pay});$("eV").textContent="";$("fV").reset();pay="";
+  [...$("pay").children].forEach(x=>x.setAttribute("aria-pressed","false"));toast("Venda salva");
+};
+$("fC").onsubmit=ev=>{
+  ev.preventDefault();const d=$("cDesc").value.trim(),n=num($("cVal").value);
+  if(!d){$("eC").textContent="Informe a descrição da compra.";return}
+  if(!(n>0)){$("eC").textContent="Informe um valor maior que zero.";return}
+  add({type:"compra",desc:d,value:n});$("eC").textContent="";$("fC").reset();toast("Compra salva");
+};
+$("chips").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;filter=b.dataset.f;[...$("chips").children].forEach(x=>x.setAttribute("aria-pressed",x===b));render()};
+$("exp").onclick=()=>{
+  if(!data.length){toast("Não há dados para exportar");return}
+  const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"';
+  const lines=[["Data","Tipo","Cliente","Produto/Descrição","Pagamento","Valor (R$)"].join(";")];
+  data.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+    const val=(e.type==="compra"?-e.value:e.value).toFixed(2).replace(".",",");
+    lines.push([q(fdate(e.date)),e.type==="venda"?"Venda":"Compra",q(e.client||""),q(e.type==="venda"?e.product:e.desc),q(e.pay||""),val].join(";"));
+  });
+  const url=URL.createObjectURL(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="caixa-loja.csv";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+</script>
+</body>
+</html>
