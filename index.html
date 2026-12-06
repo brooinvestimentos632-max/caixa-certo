@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<title>Caixa da Loja</title>
+<title>BalcãoVex</title>
 <style>
 :root{--bg:#eef2f0;--card:#fff;--ink:#12302b;--mut:#5c726d;--line:#d5dfdb;--acc:#0f766e;--accfg:#fff;--neg:#b4432f;--pos:#0f766e}
 @media (prefers-color-scheme:dark){:root{--bg:#0e1a18;--card:#162623;--ink:#e6f1ee;--mut:#8fa8a2;--line:#27403b;--acc:#2dd4bf;--accfg:#06201c;--neg:#f08a74;--pos:#2dd4bf}}
@@ -53,7 +53,7 @@ li .d{justify-self:end;font:inherit;font-size:.8rem;border:0;background:none;col
 li .d.sure{color:var(--neg);font-weight:800}
 .empty{color:var(--mut);text-align:center;padding:24px 8px}
 #login{max-width:380px;margin:12vh auto 0}
-#login p{color:var(--mut);margin:0 0 14px}
+#login h1{margin-bottom:14px}
 .row{display:flex;justify-content:space-between;gap:8px}
 #sync{font-size:.8rem;color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -65,8 +65,7 @@ li .d.sure{color:var(--neg);font-weight:800}
 <main>
 <!-- LOGIN -->
 <section id="login" hidden>
-  <h1>Caixa da loja</h1>
-  <p>Entre com o e-mail e a senha da sua empresa. Seus dados aparecem em qualquer celular.</p>
+  <h1>BalcãoVex</h1>
   <form id="fL" novalidate>
     <label>E-mail<input id="lMail" type="email" autocomplete="username" inputmode="email"></label>
     <label>Senha<input id="lPass" type="password" autocomplete="current-password"></label>
@@ -81,7 +80,7 @@ li .d.sure{color:var(--neg);font-weight:800}
 
 <!-- APP -->
 <section id="app" hidden>
-  <div class="top"><div><h1>Caixa da loja</h1><small id="who"></small></div><button class="link" id="bSair">Sair</button></div>
+  <div class="top"><div><h1>BalcãoVex</h1><small id="who"></small></div><button class="link" id="bSair">Sair</button></div>
   <section class="panel" aria-label="Resumo">
     <div class="box"><small>Pix</small><b id="sPix">R$ 0,00</b></div>
     <div class="box"><small>Cartão (crédito + débito)</small><b id="sCard">R$ 0,00</b></div>
@@ -159,7 +158,7 @@ function msgErro(e){
 }
 function creds(){const m=$("lMail").value.trim(),p=$("lPass").value;if(!m||!p){$("eL").textContent="Informe e-mail e senha.";return null}$("eL").textContent="";return[m,p]}
 $("fL").onsubmit=async ev=>{ev.preventDefault();const c=creds();if(!c)return;try{await signInWithEmailAndPassword(auth,c[0],c[1])}catch(e){$("eL").textContent=msgErro(e)}};
-$("bCriar").onclick=async()=>{const c=creds();if(!c)return;try{await createUserWithEmailAndPassword(auth,c[0],c[1])}catch(e){$("eL").textContent=msgErro(e)}};
+$("bCriar").onclick=async()=>{const c=creds();if(!c)return;try{const r=await createUserWithEmailAndPassword(auth,c[0],c[1]);setDoc(doc(db,"empresas",r.user.uid),{email:c[0],criadoEm:new Date().toISOString()}).catch(()=>{});toast("Conta criada")}catch(e){$("eL").textContent=msgErro(e)}};
 $("bReset").onclick=async()=>{const m=$("lMail").value.trim();if(!m){$("eL").textContent="Digite seu e-mail para receber o link de nova senha.";return}try{await sendPasswordResetEmail(auth,m);$("eL").textContent="";toast("Enviamos um e-mail para redefinir a senha")}catch(e){$("eL").textContent=msgErro(e)}};
 $("bSair").onclick=()=>signOut(auth);
 

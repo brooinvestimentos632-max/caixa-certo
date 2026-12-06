@@ -1,6 +1,6 @@
 {
-  "name": "Caixa da Loja",
-  "short_name": "Caixa",
+  "name": "BalcãoVex",
+  "short_name": "BalcãoVex",
   "description": "Vendas e compras da loja, sincronizadas em qualquer celular.",
   "lang": "pt-BR",
   "start_url": "./index.html",
