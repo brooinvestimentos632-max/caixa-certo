@@ -1,11 +1,9 @@
-// Cole aqui a configuração do seu app web do Firebase (veja o LEIA-ME.md, passo 3).
 export const firebaseConfig = {
-  apiKey: "COLE_AQUI",
-  authDomain: "SEU-PROJETO.firebaseapp.com",
-  projectId: "SEU-PROJETO",
-  storageBucket: "SEU-PROJETO.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "COLE_AQUI"
+  apiKey: "AIzaSyChOMumZNZNkWrOClRVTzdQ32lUi349yRI",
+  authDomain: "balcãovex-632.firebaseapp.com",
+  projectId: "balcãovex-632",
+  storageBucket: "caixa-certo-632.firebasestorage.app",
+  messagingSenderId: "509925367559",
+  appId: "1:509925367559:web:fc26a3ffe40e92373eafa2"
 };
-// Mude para false depois de criar as contas, para esconder o botão "Criar conta".
 export const permitirCadastro = true;
