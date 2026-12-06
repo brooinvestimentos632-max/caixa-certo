@@ -67,6 +67,7 @@ li .d.sure{color:var(--neg);font-weight:800}
 <section id="login" hidden>
   <h1>BalcãoVex</h1>
   <form id="fL" novalidate>
+    <label id="lNomeBox" hidden>Nome da empresa<input id="lNome" autocomplete="organization"></label>
     <label>E-mail<input id="lMail" type="email" autocomplete="username" inputmode="email"></label>
     <label>Senha<input id="lPass" type="password" autocomplete="current-password"></label>
     <div class="err" id="eL"></div>
@@ -143,7 +144,7 @@ try{
   db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 }catch(e){$("login").hidden=false;$("eL").textContent="Configuração do Firebase inválida. Veja o LEIA-ME.md."}
 
-let uid=null,data=[],filter="todos",pay="",unsub=null;
+let uid=null,data=[],filter="todos",pay="",unsub=null,unsubDoc=null;
 const col=()=>collection(db,"empresas",uid,"lancamentos");
 
 function msgErro(e){
@@ -157,15 +158,25 @@ function msgErro(e){
   return "Não foi possível concluir. Tente novamente.";
 }
 function creds(){const m=$("lMail").value.trim(),p=$("lPass").value;if(!m||!p){$("eL").textContent="Informe e-mail e senha.";return null}$("eL").textContent="";return[m,p]}
-$("fL").onsubmit=async ev=>{ev.preventDefault();const c=creds();if(!c)return;try{await signInWithEmailAndPassword(auth,c[0],c[1])}catch(e){$("eL").textContent=msgErro(e)}};
-$("bCriar").onclick=async()=>{const c=creds();if(!c)return;try{const r=await createUserWithEmailAndPassword(auth,c[0],c[1]);setDoc(doc(db,"empresas",r.user.uid),{email:c[0],criadoEm:new Date().toISOString()}).catch(()=>{});toast("Conta criada")}catch(e){$("eL").textContent=msgErro(e)}};
+let modo="entrar";
+function setModo(m){modo=m;const c=m==="criar";$("lNomeBox").hidden=!c;$("bEntrar").textContent=c?"Criar conta":"Entrar";$("bCriar").textContent=c?"Já tenho conta":"Criar conta";$("bReset").hidden=c;$("eL").textContent="";$("lPass").autocomplete=c?"new-password":"current-password";$("lPass").placeholder=c?"Mínimo 6 caracteres":""}
+$("fL").onsubmit=async ev=>{
+  ev.preventDefault();const c=creds();if(!c)return;
+  if(modo==="criar"){
+    const n=$("lNome").value.trim();if(!n){$("eL").textContent="Informe o nome da empresa.";return}
+    try{const r=await createUserWithEmailAndPassword(auth,c[0],c[1]);setDoc(doc(db,"empresas",r.user.uid),{nome:n,email:c[0],criadoEm:new Date().toISOString()}).catch(()=>{});toast("Conta criada")}catch(e){$("eL").textContent=msgErro(e)}
+  }else{try{await signInWithEmailAndPassword(auth,c[0],c[1])}catch(e){$("eL").textContent=msgErro(e)}}
+};
+$("bCriar").onclick=()=>setModo(modo==="criar"?"entrar":"criar");
 $("bReset").onclick=async()=>{const m=$("lMail").value.trim();if(!m){$("eL").textContent="Digite seu e-mail para receber o link de nova senha.";return}try{await sendPasswordResetEmail(auth,m);$("eL").textContent="";toast("Enviamos um e-mail para redefinir a senha")}catch(e){$("eL").textContent=msgErro(e)}};
 $("bSair").onclick=()=>signOut(auth);
 
 if(auth)onAuthStateChanged(auth,u=>{
   if(unsub){unsub();unsub=null}
-  if(!u){uid=null;data=[];$("app").hidden=true;$("login").hidden=false;$("lPass").value="";return}
-  uid=u.uid;$("who").textContent=u.email;$("login").hidden=true;$("app").hidden=false;
+  if(unsubDoc){unsubDoc();unsubDoc=null}
+  if(!u){uid=null;data=[];$("app").hidden=true;$("login").hidden=false;$("lPass").value="";setModo("entrar");return}
+  uid=u.uid;$("who").textContent=u.email;
+  unsubDoc=onSnapshot(doc(db,"empresas",uid),d=>{const x=d.data();if(x&&x.nome)$("who").textContent=x.nome},()=>{});$("login").hidden=true;$("app").hidden=false;
   unsub=onSnapshot(query(col(),orderBy("date","desc")),snap=>{
     data=snap.docs.map(d=>d.data());
     $("sync").textContent=snap.metadata.hasPendingWrites?"Aguardando sincronizar…":(snap.metadata.fromCache?"Modo offline: salvo no celular e enviado quando houver internet.":"Sincronizado.");
