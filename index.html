@@ -289,17 +289,22 @@ function checkRet(){
 const EPS=["https://api.checkout.infinitepay.io/links","https://api.infinitepay.io/invoices/public/checkout/links"];
 async function criarLink(id,desc,valor){
   const body=JSON.stringify({handle,order_nsu:id,redirect_url:location.origin+location.pathname,items:[{quantity:1,price:Math.round(valor*100),description:desc}]});
-  let ultimo="";
-  for(const ep of EPS){
+  let primeiro="";
+  for(let k=0;k<EPS.length;k++){
+    let msg="";
     try{
-      const r=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/json"},body});
+      const r=await fetch(EPS[k],{method:"POST",headers:{"Content-Type":"application/json"},body});
       const txt=await r.text();
-      if(r.ok){let j={};try{j=JSON.parse(txt)}catch(e){}if(j.url)return j.url;ultimo="resposta sem link: "+txt.slice(0,120);continue}
-      ultimo="HTTP "+r.status+(txt?" - "+txt.slice(0,160):"");
+      if(r.ok){let j={};try{j=JSON.parse(txt)}catch(e){}if(j.url)return j.url;msg="resposta sem link: "+txt.slice(0,160)}
+      else msg="HTTP "+r.status+(txt?" - "+txt.slice(0,200):"");
+      if(k===0&&!primeiro)primeiro=msg;
       if(r.status!==404)break;
-    }catch(e){ultimo=(e&&e.message)||"falha de rede"}
+    }catch(e){
+      msg=/fetch/i.test((e&&e.message)||"")?"o navegador não conseguiu falar com o InfinitePay (bloqueio ou sem internet)":((e&&e.message)||"falha");
+      if(k===0&&!primeiro)primeiro=msg;
+    }
   }
-  throw new Error(ultimo);
+  throw new Error(primeiro||"sem resposta");
 }
 $("bIPsave").onclick=()=>{
   const h=$("ipHandle").value.trim().replace(/^\$/,"");handle=h;$("ipHandle").value=h;
