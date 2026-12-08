@@ -71,6 +71,10 @@ li.p{border-left-color:#d19a1e}
 .set{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .set h2{margin:0 0 6px;font-size:1.05rem}.set p{margin:0 0 10px;color:var(--mut);font-size:.85rem}
 .row2{display:flex;gap:8px}.row2 input{flex:1}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:50}
+.ovbox{background:var(--card);border-radius:16px;padding:16px;max-width:360px;width:100%;display:grid;gap:10px;justify-items:center;text-align:center;max-height:92vh;overflow:auto}
+.ovbox h2{margin:0;font-size:1.1rem}.ovbox p{margin:0;color:var(--mut);font-size:.9rem}.ovbox .go,.ovbox .exp{width:100%}
+#pixQR{background:#fff;padding:10px;border-radius:10px;min-height:120px;display:grid;place-items:center;color:#333;font-size:.85rem}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -139,12 +143,23 @@ li.p{border-left-color:#d19a1e}
   <p id="sync"></p>
   <section class="set" id="setIP">
     <h2>Receber pelo InfinitePay</h2>
-    <p>Digite sua InfiniteTag (sem o $) para usar o botão "Cobrar com InfinitePay". Se você usa um servidor próprio com a chave de API, cole o endereço dele abaixo.</p>
+    <p>Pix direto no QR: informe a chave Pix da sua conta InfinitePay (em Pix > Minhas chaves). O dinheiro cai na sua conta, e você confirma o recebimento no app.</p>
+    <div class="row2" style="margin-bottom:8px"><input id="ipPix" placeholder="Chave Pix (e-mail, CNPJ, +55DDDnúmero ou aleatória)" autocomplete="off" autocapitalize="none"></div>
+    <div class="row2" style="margin-bottom:12px"><input id="ipCity" placeholder="Cidade (opcional)" autocomplete="off"></div>
+    <p>Para links de pagamento: sua InfiniteTag (sem o $) e, se usar, o endereço do servidor.</p>
     <div class="row2" style="margin-bottom:8px"><input id="ipProxy" placeholder="Endereço do servidor (opcional)" autocomplete="off" autocapitalize="none"></div>
     <div class="row2"><input id="ipHandle" placeholder="sualoja" autocomplete="off" autocapitalize="none"><button type="button" class="exp" id="bIPsave">Salvar</button></div>
   </section>
 </section>
 </main>
+<div class="ov" id="pixOv" hidden><div class="ovbox">
+  <h2 id="pixT">Pix</h2><p id="pixV"></p><div id="pixQR"></div>
+  <p>O cliente abre o app do banco, escolhe Pix e aponta a câmera para o QR.</p>
+  <button type="button" class="go" id="pixCopy">Copiar código Pix (copia e cola)</button>
+  <button type="button" class="go ip" id="pixOk">Recebi o Pix</button>
+  <button type="button" class="exp" id="pixCancel">Cancelar cobrança</button>
+  <button type="button" class="link" id="pixFecha">Fechar (deixar pendente)</button>
+</div></div>
 <div id="toast" role="status"></div>
 
 <script type="module">
@@ -168,7 +183,7 @@ try{
   db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 }catch(e){$("login").hidden=false;$("eL").textContent="Configuração do Firebase inválida. Veja o LEIA-ME.md."}
 
-let uid=null,data=[],filter="todos",pay="",unsub=null,unsubDoc=null,handle="",proxy="";
+let uid=null,data=[],filter="todos",pay="",unsub=null,unsubDoc=null,handle="",proxy="",pixKey="",pixCity="",empNome="",pixAtual=null;
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 const mapMetodo=c=>({pix:"Pix",credit_card:"Cartão de Crédito",debit_card:"Cartão de Débito"})[String(c||"").toLowerCase()]||"";
 let ret=(()=>{const q=new URLSearchParams(location.search),o=q.get("order_nsu")||q.get("order_id");return o?{o,t:q.get("transaction_nsu")||q.get("nsu"),s:q.get("slug"),c:q.get("capture_method"),r:q.get("receipt_url"),a:q.get("aut"),b:q.get("card_brand")}:null})();
@@ -206,7 +221,7 @@ if(auth)onAuthStateChanged(auth,u=>{
   if(unsubDoc){unsubDoc();unsubDoc=null}
   if(!u){uid=null;data=[];$("app").hidden=true;$("login").hidden=false;$("lPass").value="";setModo("entrar");return}
   uid=u.uid;$("who").textContent=u.email;
-  unsubDoc=onSnapshot(doc(db,"empresas",uid),d=>{const x=d.data();if(x){if(x.nome)$("who").textContent=x.nome+" · "+(auth.currentUser?auth.currentUser.email:"");handle=x.infinitepayHandle||"";proxy=x.infinitepayProxy||"";if(document.activeElement!==$("ipHandle"))$("ipHandle").value=handle;if(document.activeElement!==$("ipProxy"))$("ipProxy").value=proxy}},()=>{});$("login").hidden=true;$("app").hidden=false;
+  unsubDoc=onSnapshot(doc(db,"empresas",uid),d=>{const x=d.data();if(x){if(x.nome)$("who").textContent=x.nome+" · "+(auth.currentUser?auth.currentUser.email:"");handle=x.infinitepayHandle||"";proxy=x.infinitepayProxy||"";if(document.activeElement!==$("ipHandle"))$("ipHandle").value=handle;if(document.activeElement!==$("ipProxy"))$("ipProxy").value=proxy;pixKey=x.pixKey||"";pixCity=x.pixCity||"";empNome=x.nome||"";if(document.activeElement!==$("ipPix"))$("ipPix").value=pixKey;if(document.activeElement!==$("ipCity"))$("ipCity").value=pixCity}},()=>{});$("login").hidden=true;$("app").hidden=false;
   unsub=onSnapshot(query(col(),orderBy("date","desc")),snap=>{
     data=snap.docs.map(d=>d.data());
     $("sync").textContent="Conta: "+u.email+" • "+data.length+" registro(s) • "+(snap.metadata.hasPendingWrites?"aguardando sincronizar…":(snap.metadata.fromCache?"SEM conexão com o servidor (dados do celular).":"sincronizado com a nuvem."));
@@ -229,7 +244,7 @@ function render(){
     const li=document.createElement("li");li.className=(e.type==="compra"?"c":"")+(pend?" p":"");
     const t=document.createElement("div");t.className="t";t.textContent=e.type==="venda"?e.product+" — "+e.client:e.desc;
     const v=document.createElement("div");v.className="v";v.textContent=pend?"⏳ "+brl(e.value):(e.type==="compra"?"− ":"+ ")+brl(e.value);
-    const m=document.createElement("div");m.className="m";m.textContent=(pend?(e.tapMetodo?"InfiniteTap • aguardando aprovação":"InfinitePay • aguardando pagamento"):(e.type==="venda"?e.pay:"Compra"))+" • "+fdate(e.date);
+    const m=document.createElement("div");m.className="m";m.textContent=(pend?(e.pixCode?"Pix • aguardando pagamento":(e.tapMetodo?"InfiniteTap • aguardando aprovação":"InfinitePay • aguardando pagamento")):(e.type==="venda"?e.pay:"Compra"))+" • "+fdate(e.date);
     const b=document.createElement("button");b.className="d";b.textContent="Excluir";
     b.onclick=()=>{
       if(!b.classList.contains("sure")){b.classList.add("sure");b.textContent="Confirmar exclusão";setTimeout(()=>{b.classList.remove("sure");b.textContent="Excluir"},3000);return}
@@ -251,6 +266,7 @@ async function mostrarQR(e,li){
 function pendActions(e){
   const a=document.createElement("div");a.className="acts";
   const mk=(txt,fn)=>{const x=document.createElement("button");x.type="button";x.textContent=txt;x.onclick=fn;a.appendChild(x)};
+  if(e.pixCode){mk("Mostrar QR Pix",()=>abrirPix(e));mk("Recebi o Pix",()=>confirmar(e.id,"Pix"))}
   if(e.tapUrl)mk("Abrir InfinitePay",()=>{location.href=e.tapUrl});
   if(e.checkoutUrl){mk("Abrir link",()=>window.open(e.checkoutUrl,"_blank","noopener"));mk("Mostrar QR",()=>mostrarQR(e,a.parentElement));mk("Compartilhar",()=>compartilhar(e))}
   mk("Confirmar recebimento",()=>{a.textContent="";[["Pix","Pix"],["Crédito","Cartão de Crédito"],["Débito","Cartão de Débito"]].forEach(([l,p])=>mk(l,()=>confirmar(e.id,p)));mk("Voltar",()=>render())});
@@ -319,8 +335,8 @@ async function criarLink(id,desc,valor){
 $("bIPsave").onclick=()=>{
   const h=$("ipHandle").value.trim().replace(/^\$/,""),px=$("ipProxy").value.trim();
   if(px&&!/^https:\/\//i.test(px)){toast("O endereço do servidor deve começar com https://");return}
-  handle=h;proxy=px;$("ipHandle").value=h;
-  setDoc(doc(db,"empresas",uid),{infinitepayHandle:h,infinitepayProxy:px},{merge:true}).then(()=>toast("InfiniteTag salva")).catch(()=>toast("Não foi possível salvar"));
+  handle=h;proxy=px;pixKey=$("ipPix").value.trim();pixCity=$("ipCity").value.trim();$("ipHandle").value=h;
+  setDoc(doc(db,"empresas",uid),{infinitepayHandle:h,infinitepayProxy:px,pixKey:pixKey,pixCity:pixCity},{merge:true}).then(()=>toast("InfiniteTag salva")).catch(()=>toast("Não foi possível salvar"));
 };
 $("bIP").onclick=async()=>{
   const c=$("vCli").value.trim(),p=$("vProd").value.trim(),n=num($("vVal").value);
@@ -338,10 +354,40 @@ $("bIP").onclick=async()=>{
     $("eV").textContent="Não foi possível gerar o link ("+(e&&e.message||"erro")+"). Confira a InfiniteTag e se o Checkout Integrado está ativado no InfinitePay.";
   }finally{bt.disabled=false;bt.textContent="Enviar link de pagamento (cliente digita o cartão ou paga o Pix)"}
 };
+const ascii=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 ]/g,"").toUpperCase().trim();
+const tlv=(id,v)=>id+String(v.length).padStart(2,"0")+v;
+function crc16(t){let c=0xFFFF;for(let i=0;i<t.length;i++){c^=t.charCodeAt(i)<<8;for(let j=0;j<8;j++){c=(c&0x8000)?((c<<1)^0x1021):(c<<1);c&=0xFFFF}}return c.toString(16).toUpperCase().padStart(4,"0")}
+function pixPayload(chave,valor){
+  const nome=(ascii(empNome)||"LOJA").slice(0,25),cidade=(ascii(pixCity)||"BRASIL").slice(0,15);
+  let p=tlv("00","01")+tlv("01","11")+tlv("26",tlv("00","br.gov.bcb.pix")+tlv("01",chave))+tlv("52","0000")+tlv("53","986")+tlv("54",valor.toFixed(2))+tlv("58","BR")+tlv("59",nome)+tlv("60",cidade)+tlv("62",tlv("05","***"))+"6304";
+  return p+crc16(p);
+}
+async function abrirPix(e){
+  pixAtual=e;$("pixT").textContent="Pix — "+e.client;$("pixV").textContent=brl(e.value)+" • "+e.product;
+  const q=$("pixQR");q.textContent="Gerando QR…";$("pixOv").hidden=false;
+  try{await carregarQR();q.textContent="";new QRCode(q,{text:e.pixCode,width:240,height:240,correctLevel:QRCode.CorrectLevel.M})}
+  catch(x){q.textContent="Não foi possível gerar o QR. Use o botão Copiar código Pix."}
+}
+function fecharPix(){$("pixOv").hidden=true;pixAtual=null}
+$("pixFecha").onclick=fecharPix;
+$("pixCopy").onclick=async()=>{if(!pixAtual)return;try{await navigator.clipboard.writeText(pixAtual.pixCode);toast("Código Pix copiado")}catch(e){toast("Não foi possível copiar")}};
+$("pixOk").onclick=()=>{if(!pixAtual)return;confirmar(pixAtual.id,"Pix");fecharPix()};
+$("pixCancel").onclick=()=>{if(!pixAtual)return;deleteDoc(doc(db,"empresas",uid,"lancamentos",pixAtual.id)).catch(()=>{});fecharPix();toast("Cobrança cancelada")};
+async function cobrarPix(){
+  const c=$("vCli").value.trim(),p=$("vProd").value.trim(),n=num($("vVal").value);
+  if(!c||!p){$("eV").textContent="Preencha o nome do cliente e o produto.";return}
+  if(!(n>0)){$("eV").textContent="Informe um valor maior que zero.";return}
+  if(!pixKey){$("eV").textContent="Cadastre sua chave Pix no fim da página (Receber pelo InfinitePay).";$("setIP").scrollIntoView({behavior:"smooth"});return}
+  $("eV").textContent="";
+  const id=newId(),reg={id,date:new Date().toISOString(),type:"venda",client:c,product:p,value:n,pay:"Pix",status:"pendente",pixCode:pixPayload(pixKey,n)};
+  setDoc(doc(db,"empresas",uid,"lancamentos",id),reg).catch(()=>toast("Não foi possível salvar"));
+  $("fV").reset();pay="";[...$("pay").children].forEach(x=>x.setAttribute("aria-pressed","false"));
+  abrirPix(reg);
+}
 $("fV").addEventListener("reset",()=>setTimeout(()=>{$("parcBox").hidden=true}));
 $("bCobrar").onclick=()=>{
   $("eV").textContent="";
-  if(pay==="Pix")$("bIP").click();
+  if(pay==="Pix")cobrarPix();
   else if(pay==="Cartão de Crédito"||pay==="Cartão de Débito")$("bTap").click();
   else if(pay==="Dinheiro")$("fV").requestSubmit();
   else $("eV").textContent="Escolha a forma de pagamento acima.";
