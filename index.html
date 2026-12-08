@@ -62,6 +62,8 @@ li .d.sure{color:var(--neg);font-weight:800}
 li.p{border-left-color:#d19a1e}
 .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .acts button{font:inherit;font-size:.85rem;font-weight:600;border:1.5px solid var(--acc);color:var(--acc);background:none;border-radius:8px;padding:6px 10px;cursor:pointer}
+.qr{grid-column:1/-1;display:grid;justify-items:center;gap:8px;background:#fff;padding:12px;border-radius:10px}
+.qr p{color:#333;font-size:.8rem;margin:0;text-align:center}
 .go.ip{background:var(--acc);color:var(--accfg)}
 .go:disabled{opacity:.6}
 .banner{background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:12px;margin:12px 0;display:grid;gap:8px}
@@ -234,11 +236,21 @@ function render(){
     li.append(t,v,m,b);if(pend)li.appendChild(pendActions(e));ul.appendChild(li);
   });
 }
+let qrLib=null;
+function carregarQR(){return qrLib||(qrLib=new Promise((ok,no)=>{const x=document.createElement("script");x.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";x.onload=ok;x.onerror=()=>{qrLib=null;no(new Error("qr"))};document.head.appendChild(x)}))}
+async function mostrarQR(e,li){
+  const old=li.querySelector(".qr");if(old){old.remove();return}
+  const box=document.createElement("div");box.className="qr";li.appendChild(box);
+  try{
+    await carregarQR();new QRCode(box,{text:e.checkoutUrl,width:220,height:220});
+    const p=document.createElement("p");p.textContent="O cliente aponta a câmera para este QR, abre a página do InfinitePay e escolhe Pix ou cartão.";box.appendChild(p);
+  }catch(x){box.remove();toast("Não foi possível gerar o QR. Use Abrir link ou Compartilhar.")}
+}
 function pendActions(e){
   const a=document.createElement("div");a.className="acts";
   const mk=(txt,fn)=>{const x=document.createElement("button");x.type="button";x.textContent=txt;x.onclick=fn;a.appendChild(x)};
   if(e.tapUrl)mk("Abrir InfinitePay",()=>{location.href=e.tapUrl});
-  if(e.checkoutUrl){mk("Abrir link",()=>window.open(e.checkoutUrl,"_blank","noopener"));mk("Compartilhar",()=>compartilhar(e))}
+  if(e.checkoutUrl){mk("Abrir link",()=>window.open(e.checkoutUrl,"_blank","noopener"));mk("Mostrar QR",()=>mostrarQR(e,a.parentElement));mk("Compartilhar",()=>compartilhar(e))}
   mk("Confirmar recebimento",()=>{a.textContent="";[["Pix","Pix"],["Crédito","Cartão de Crédito"],["Débito","Cartão de Débito"]].forEach(([l,p])=>mk(l,()=>confirmar(e.id,p)));mk("Voltar",()=>render())});
   return a;
 }
@@ -274,11 +286,20 @@ function checkRet(){
     b.appendChild(nb);
   }
 }
+const EPS=["https://api.checkout.infinitepay.io/links","https://api.infinitepay.io/invoices/public/checkout/links"];
 async function criarLink(id,desc,valor){
-  const r=await fetch("https://api.checkout.infinitepay.io/links",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({handle,order_nsu:id,redirect_url:location.origin+location.pathname,items:[{quantity:1,price:Math.round(valor*100),description:desc}]})});
-  if(!r.ok)throw new Error("HTTP "+r.status);
-  const j=await r.json();if(!j.url)throw new Error("resposta sem link");return j.url;
+  const body=JSON.stringify({handle,order_nsu:id,redirect_url:location.origin+location.pathname,items:[{quantity:1,price:Math.round(valor*100),description:desc}]});
+  let ultimo="";
+  for(const ep of EPS){
+    try{
+      const r=await fetch(ep,{method:"POST",headers:{"Content-Type":"application/json"},body});
+      const txt=await r.text();
+      if(r.ok){let j={};try{j=JSON.parse(txt)}catch(e){}if(j.url)return j.url;ultimo="resposta sem link: "+txt.slice(0,120);continue}
+      ultimo="HTTP "+r.status+(txt?" - "+txt.slice(0,160):"");
+      if(r.status!==404)break;
+    }catch(e){ultimo=(e&&e.message)||"falha de rede"}
+  }
+  throw new Error(ultimo);
 }
 $("bIPsave").onclick=()=>{
   const h=$("ipHandle").value.trim().replace(/^\$/,"");handle=h;$("ipHandle").value=h;
@@ -311,7 +332,6 @@ $("bTap").onclick=async()=>{
   $("eV").textContent="";
   const id=newId(),q=new URLSearchParams({amount:String(cents),payment_method:cred?"credit":"debit",order_id:id,result_url:location.origin+location.pathname,app_client_referrer:"BalcaoVex"});
   if(cred)q.set("installments",String(parc));
-  if(handle)q.set("handle",handle);
   if(/iPhone|iPad|iPod/i.test(navigator.userAgent))q.set("af_force_deeplink","true");
   const url="infinitepaydash://infinitetap-app?"+q.toString();
   const w=setDoc(doc(db,"empresas",uid,"lancamentos",id),{id,date:new Date().toISOString(),type:"venda",client:c,product:p,value:n,pay:"InfinitePay",status:"pendente",tapMetodo:pay,parcelas:parc,tapUrl:url}).catch(()=>toast("Não foi possível salvar"));
