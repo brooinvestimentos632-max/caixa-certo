@@ -117,10 +117,11 @@ li.p{border-left-color:#d19a1e}
       <button type="button" data-p="Dinheiro" aria-pressed="false">Dinheiro</button>
     </div>
     <div class="err" id="eV"></div>
-    <button class="go" type="submit">Salvar venda</button>
-    <button class="go ip" type="button" id="bIP">Cobrar com InfinitePay (Pix ou cartão)</button>
-    <label>Parcelas (só crédito, para cobrar por aproximação)<select id="vParc"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
-    <button class="go ip" type="button" id="bTap">Cobrar cartão por aproximação (celular)</button>
+    <label id="parcBox" hidden>Parcelas (cartão de crédito)<select id="vParc"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+    <button class="go ip" type="button" id="bCobrar">Cobrar agora</button>
+    <button class="go" type="submit">Só registrar (já recebi)</button>
+    <button class="exp" type="button" id="bIP" style="width:100%">Enviar link de pagamento (cliente digita o cartão ou paga o Pix)</button>
+    <button type="button" id="bTap" hidden></button>
   </form>
   <form id="fC" novalidate hidden>
     <label>Descrição<input id="cDesc" autocomplete="off"></label>
@@ -205,10 +206,10 @@ if(auth)onAuthStateChanged(auth,u=>{
   if(unsubDoc){unsubDoc();unsubDoc=null}
   if(!u){uid=null;data=[];$("app").hidden=true;$("login").hidden=false;$("lPass").value="";setModo("entrar");return}
   uid=u.uid;$("who").textContent=u.email;
-  unsubDoc=onSnapshot(doc(db,"empresas",uid),d=>{const x=d.data();if(x){if(x.nome)$("who").textContent=x.nome;handle=x.infinitepayHandle||"";proxy=x.infinitepayProxy||"";if(document.activeElement!==$("ipHandle"))$("ipHandle").value=handle;if(document.activeElement!==$("ipProxy"))$("ipProxy").value=proxy}},()=>{});$("login").hidden=true;$("app").hidden=false;
+  unsubDoc=onSnapshot(doc(db,"empresas",uid),d=>{const x=d.data();if(x){if(x.nome)$("who").textContent=x.nome+" · "+(auth.currentUser?auth.currentUser.email:"");handle=x.infinitepayHandle||"";proxy=x.infinitepayProxy||"";if(document.activeElement!==$("ipHandle"))$("ipHandle").value=handle;if(document.activeElement!==$("ipProxy"))$("ipProxy").value=proxy}},()=>{});$("login").hidden=true;$("app").hidden=false;
   unsub=onSnapshot(query(col(),orderBy("date","desc")),snap=>{
     data=snap.docs.map(d=>d.data());
-    $("sync").textContent=snap.metadata.hasPendingWrites?"Aguardando sincronizar…":(snap.metadata.fromCache?"Modo offline: salvo no celular e enviado quando houver internet.":"Sincronizado.");
+    $("sync").textContent="Conta: "+u.email+" • "+data.length+" registro(s) • "+(snap.metadata.hasPendingWrites?"aguardando sincronizar…":(snap.metadata.fromCache?"SEM conexão com o servidor (dados do celular).":"sincronizado com a nuvem."));
     render();checkRet();
   },e=>toast("Erro ao carregar dados"));
 });
@@ -335,7 +336,15 @@ $("bIP").onclick=async()=>{
     toast("Link gerado. Use Abrir link ou Compartilhar na lista.");
   }catch(e){
     $("eV").textContent="Não foi possível gerar o link ("+(e&&e.message||"erro")+"). Confira a InfiniteTag e se o Checkout Integrado está ativado no InfinitePay.";
-  }finally{bt.disabled=false;bt.textContent="Cobrar com InfinitePay (Pix ou cartão)"}
+  }finally{bt.disabled=false;bt.textContent="Enviar link de pagamento (cliente digita o cartão ou paga o Pix)"}
+};
+$("fV").addEventListener("reset",()=>setTimeout(()=>{$("parcBox").hidden=true}));
+$("bCobrar").onclick=()=>{
+  $("eV").textContent="";
+  if(pay==="Pix")$("bIP").click();
+  else if(pay==="Cartão de Crédito"||pay==="Cartão de Débito")$("bTap").click();
+  else if(pay==="Dinheiro")$("fV").requestSubmit();
+  else $("eV").textContent="Escolha a forma de pagamento acima.";
 };
 $("bTap").onclick=async()=>{
   const c=$("vCli").value.trim(),p=$("vProd").value.trim(),n=num($("vVal").value);
@@ -362,7 +371,7 @@ function add(o){
 }
 function tab(v){$("tabV").setAttribute("aria-selected",v);$("tabC").setAttribute("aria-selected",!v);$("fV").hidden=!v;$("fC").hidden=v}
 $("tabV").onclick=()=>tab(true);$("tabC").onclick=()=>tab(false);
-$("pay").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;pay=b.dataset.p;[...$("pay").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
+$("pay").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;pay=b.dataset.p;$("parcBox").hidden=pay!=="Cartão de Crédito";[...$("pay").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
 $("fV").onsubmit=ev=>{
   ev.preventDefault();const c=$("vCli").value.trim(),p=$("vProd").value.trim(),n=num($("vVal").value);
   if(!c||!p){$("eV").textContent="Preencha o nome do cliente e o produto.";return}
